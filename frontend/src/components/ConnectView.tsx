@@ -549,7 +549,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
                       : "EasyConnect"}
                   </strong>
                 </span>
-                <span className="hero-meta-chip mono">
+                <span className="hero-meta-chip mono selectable">
                   <Server size={13} />
                   {status.server ||
                     (selectedProfile
@@ -557,7 +557,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
                       : "—")}
                 </span>
                 {status.virtualIp && (
-                  <span className="hero-meta-chip mono">
+                  <span className="hero-meta-chip mono selectable">
                     <Network size={13} />
                     {dict.connect.virtualIp}: <strong>{status.virtualIp}</strong>
                   </span>
