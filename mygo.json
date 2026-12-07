@@ -14,7 +14,11 @@
   "bindings": "frontend/src/mygo.ts",
   "out": "build",
   "macos": {
-    "minimumSystemVersion": "12.0"
+    "minimumSystemVersion": "12.0",
+    "infoPlist": {
+      "CFBundleDevelopmentRegion": "zh-Hans",
+      "CFBundleLocalizations": ["zh-Hans", "en"]
+    }
   },
   "linux": {
     "comment": "Cross-platform EasyConnect & aTrust VPN desktop client",

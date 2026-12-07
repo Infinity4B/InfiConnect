@@ -340,7 +340,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       <span className="badge badge-success">Split-TUN</span>
                     )}
                     {p.proxyAll && (
-                      <span className="badge badge-warning">Proxy All</span>
+                      <span className="badge badge-warning">
+                        {dict.profiles.proxyAllBadge}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -573,7 +575,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     type="password"
                     disabled={clearTotp}
                     placeholder={
-                      editing.hasTotp ? dict.profiles.totpKeepHint : "Base32 TOTP secret (optional)"
+                      editing.hasTotp
+                        ? dict.profiles.totpKeepHint
+                        : dict.profiles.totpPlaceholder
                     }
                     value={editing.totpSecret || ""}
                     onChange={(e) =>

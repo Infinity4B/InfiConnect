@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/inficonnect/inficonnect/app/sysproxy"
 	"github.com/inficonnect/inficonnect/core"
 	"github.com/inficonnect/inficonnect/core/rpc"
@@ -48,6 +49,7 @@ func mainWindowOptions(hidden bool) mygo.WindowOptions {
 func Run() error {
 	application := mygo.App
 	application.SetName("InfiConnect")
+	application.SetLanguages("zh-Hans", "en")
 
 	svc := NewAppService(nil, nil, nil)
 	mygo.Bind(svc)
@@ -134,22 +136,9 @@ func Run() error {
 
 		cfg := store.GetSettings()
 		applyTheme(cfg.Theme)
+		applyStartupLanguage(cfg.Language)
 
-		application.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
-			{Role: mygo.RoleAppMenu},
-			{Label: "File", Submenu: []*mygo.MenuItem{
-				{Label: "Import ZJU-Connect TOML…", Accelerator: "CmdOrCtrl+I", Click: func(_ *mygo.MenuItem, w *mygo.Window) {
-					go func() {
-						_, _ = svc.ImportTOMLFile(context.Background())
-					}()
-				}},
-				mygo.Separator(),
-				{Role: mygo.RoleClose},
-			}},
-			{Role: mygo.RoleEditMenu},
-			{Role: mygo.RoleViewMenu},
-			{Role: mygo.RoleWindowMenu},
-		}))
+		application.SetMenu(buildAppMenu(svc, cfg.Language))
 
 		mainWin = mygo.NewWindow(mainWindowOptions(application.WasOpenedAtLogin()))
 
@@ -188,4 +177,25 @@ func Run() error {
 	})
 
 	return application.Run()
+}
+
+func buildAppMenu(svc *AppService, lang string) *mygo.Menu {
+	msgs := messagesForLanguage(lang)
+	return mygo.NewMenu([]*mygo.MenuItem{
+		{Role: mygo.RoleAppMenu},
+		{Label: msgs.MenuFile, Submenu: []*mygo.MenuItem{
+			{Label: msgs.MenuImportTOML, Accelerator: "CmdOrCtrl+I", Click: func(_ *mygo.MenuItem, w *mygo.Window) {
+				go func() {
+					if svc != nil {
+						_, _ = svc.ImportTOMLFile(context.Background())
+					}
+				}()
+			}},
+			mygo.Separator(),
+			{Role: mygo.RoleClose},
+		}},
+		{Role: mygo.RoleEditMenu},
+		{Role: mygo.RoleViewMenu},
+		{Role: mygo.RoleWindowMenu},
+	})
 }

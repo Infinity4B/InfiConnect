@@ -32,6 +32,7 @@ func (m *ExternalLoginManager) Open(
 	challengeID string,
 	kind core.ExternalLoginKind,
 	loginURL string,
+	lang string,
 	onCallback func(callbackURL string),
 ) error {
 	u, err := url.Parse(strings.TrimSpace(loginURL))
@@ -41,13 +42,7 @@ func (m *ExternalLoginManager) Open(
 
 	m.CloseChallenge(challengeID)
 
-	title := "External Sign-In"
-	switch kind {
-	case core.ExternalLoginCAS:
-		title = "CAS Sign-In — InfiConnect"
-	case core.ExternalLoginOAuth2:
-		title = "OAuth2 Sign-In — InfiConnect"
-	}
+	title := externalLoginWindowTitle(kind, lang)
 
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:           title,

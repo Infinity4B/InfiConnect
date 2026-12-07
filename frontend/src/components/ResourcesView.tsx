@@ -83,6 +83,9 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
 
   const q = query.trim().toLowerCase();
 
+  const formatResourceProtocol = (proto?: string) =>
+    !proto || proto.toLowerCase() === "all" ? dict.resources.protoAll : proto;
+
   const filteredIPs = useMemo(() => {
     const list = resources.ipResources || [];
     if (!q) return list;
@@ -91,9 +94,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
         (r.cidr && r.cidr.toLowerCase().includes(q)) ||
         r.ipMin.toLowerCase().includes(q) ||
         r.ipMax.toLowerCase().includes(q) ||
-        r.protocol.toLowerCase().includes(q),
+        r.protocol.toLowerCase().includes(q) ||
+        formatResourceProtocol(r.protocol).toLowerCase().includes(q),
     );
-  }, [resources.ipResources, q]);
+  }, [resources.ipResources, q, dict.resources.protoAll]);
 
   const filteredDomains = useMemo(() => {
     const list = resources.domainResources || [];
@@ -101,9 +105,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
     return list.filter(
       (r) =>
         r.domain.toLowerCase().includes(q) ||
-        r.protocol.toLowerCase().includes(q),
+        r.protocol.toLowerCase().includes(q) ||
+        formatResourceProtocol(r.protocol).toLowerCase().includes(q),
     );
-  }, [resources.domainResources, q]);
+  }, [resources.domainResources, q, dict.resources.protoAll]);
 
   const filteredDNS = useMemo(() => {
     const list = resources.dnsOverrides || [];
@@ -250,7 +255,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             max={65535}
             value={routePort}
             onChange={(e) => setRoutePort(e.target.value)}
-            title="Default Port"
+            title={dict.resources.defaultPort}
           />
           <select
             className="select"
@@ -405,7 +410,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             ? r.portMin
                             : `${r.portMin}-${r.portMax}`}
                         </td>
-                        <td>{r.protocol || "all"}</td>
+                        <td>{formatResourceProtocol(r.protocol)}</td>
                       </tr>
                     ))
                   )}
@@ -438,7 +443,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                             ? r.portMin
                             : `${r.portMin}-${r.portMax}`}
                         </td>
-                        <td>{r.protocol || "all"}</td>
+                        <td>{formatResourceProtocol(r.protocol)}</td>
                       </tr>
                     ))
                   )}

@@ -43,10 +43,18 @@ func NewTrayController(svc *AppService, showWin func(), quitApp func()) (*TrayCo
 		icons:   icons,
 	}
 
+	sessions := tc.svc.GetSessions()
+	lang := tc.currentLanguage()
+	aggState := aggregateTrayState(sessions)
+	icon := icons[aggState]
+	if icon == nil {
+		icon = icons[core.StateIdle]
+	}
+
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:      "inficonnect-tray",
-		Icon:    icons[core.StateIdle],
-		ToolTip: "InfiConnect — Disconnected",
+		Icon:    icon,
+		ToolTip: formatTrayTooltip(sessions, lang),
 		Menu:    tc.buildMenu(),
 	})
 	if err != nil {
@@ -66,14 +74,22 @@ func (tc *TrayController) Refresh() {
 	}
 
 	sessions := tc.svc.GetSessions()
+	lang := tc.currentLanguage()
 	aggState := aggregateTrayState(sessions)
 	icon := tc.icons[aggState]
 	if icon == nil {
 		icon = tc.icons[core.StateIdle]
 	}
 	_ = tray.SetIcon(icon, false)
-	tray.SetToolTip(formatTrayTooltip(sessions))
+	tray.SetToolTip(formatTrayTooltip(sessions, lang))
 	tray.SetMenu(tc.buildMenu())
+}
+
+func (tc *TrayController) currentLanguage() string {
+	if tc.svc == nil {
+		return DefaultSettings().Language
+	}
+	return tc.svc.currentLanguage()
 }
 
 func (tc *TrayController) Destroy() {
@@ -118,6 +134,11 @@ func isSessionActiveState(st core.State) bool {
 }
 
 func (tc *TrayController) buildMenu() *mygo.Menu {
+	return tc.buildMenuFor(tc.currentLanguage())
+}
+
+func (tc *TrayController) buildMenuFor(lang string) *mygo.Menu {
+	msgs := messagesForLanguage(lang)
 	sessions := tc.svc.GetSessions()
 	profilesRes := tc.svc.ListProfiles()
 	sysProxy := tc.svc.GetSystemProxyState()
@@ -137,7 +158,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 
 	items := []*mygo.MenuItem{
 		{
-			Label:    formatTrayStatusLine(sessions),
+			Label:    formatTrayStatusLine(sessions, lang),
 			Disabled: true,
 		},
 		mygo.Separator(),
@@ -146,7 +167,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 	// Individual profile toggle items so multiple connections can be started/stopped independently from the tray.
 	if len(profilesRes.Profiles) == 0 {
 		items = append(items, &mygo.MenuItem{
-			Label:    "No Profiles Configured",
+			Label:    msgs.TrayNoProfiles,
 			Disabled: true,
 		})
 	} else {
@@ -154,13 +175,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 			profID := p.ID
 			sess, hasSess := sessionByID[profID]
 			isActive := hasSess && isSessionActiveState(sess.State)
-
-			label := fmt.Sprintf("%s (%s)", p.Name, p.Protocol)
-			if hasSess && sess.State == core.StateConnected && sess.VirtualIP != "" {
-				label = fmt.Sprintf("%s (%s)", p.Name, sess.VirtualIP)
-			} else if hasSess && isActive && sess.State != core.StateConnected {
-				label = fmt.Sprintf("%s — %s", p.Name, sess.State)
-			}
+			label := formatProfileTrayLabel(p, sess, hasSess, lang)
 
 			items = append(items, &mygo.MenuItem{
 				Label:   label,
@@ -180,9 +195,9 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 	}
 
 	if activeCount > 0 {
-		disconnectLabel := "Disconnect"
+		disconnectLabel := msgs.TrayDisconnect
 		if activeCount > 1 {
-			disconnectLabel = fmt.Sprintf("Disconnect All (%d)", activeCount)
+			disconnectLabel = fmt.Sprintf(msgs.TrayDisconnectAllFmt, activeCount)
 		}
 		items = append(items,
 			mygo.Separator(),
@@ -197,9 +212,9 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 		)
 	}
 
-	sysProxyLabel := "System Proxy"
+	sysProxyLabel := msgs.TraySystemProxy
 	if sysProxy.Enabled && sysProxy.ProfileName != "" {
-		sysProxyLabel = fmt.Sprintf("System Proxy (%s)", sysProxy.ProfileName)
+		sysProxyLabel = fmt.Sprintf(msgs.TraySystemProxyWithNameFmt, sysProxy.ProfileName)
 	}
 	items = append(items,
 		mygo.Separator(),
@@ -229,7 +244,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 		if s.HTTPAddr != "" {
 			addr := "http://" + s.HTTPAddr
 			items = append(items, &mygo.MenuItem{
-				Label: "Copy HTTP Proxy (" + s.HTTPAddr + ")",
+				Label: fmt.Sprintf(msgs.TrayCopyHTTPProxyFmt, s.HTTPAddr),
 				Click: func(*mygo.MenuItem, *mygo.Window) {
 					_ = tc.svc.CopyText(addr)
 				},
@@ -238,7 +253,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 		if s.SocksAddr != "" {
 			addr := "socks5://" + s.SocksAddr
 			items = append(items, &mygo.MenuItem{
-				Label: "Copy SOCKS5 Proxy (" + s.SocksAddr + ")",
+				Label: fmt.Sprintf(msgs.TrayCopySOCKS5ProxyFmt, s.SocksAddr),
 				Click: func(*mygo.MenuItem, *mygo.Window) {
 					_ = tc.svc.CopyText(addr)
 				},
@@ -270,7 +285,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 			items = append(items,
 				mygo.Separator(),
 				&mygo.MenuItem{
-					Label:   "Copy Local Proxy",
+					Label:   msgs.TrayCopyLocalProxy,
 					Submenu: proxySub,
 				},
 			)
@@ -280,7 +295,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 	items = append(items,
 		mygo.Separator(),
 		&mygo.MenuItem{
-			Label: "Open InfiConnect",
+			Label: msgs.TrayOpenApp,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				if tc.showWin != nil {
 					tc.showWin()
@@ -288,7 +303,7 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 			},
 		},
 		&mygo.MenuItem{
-			Label: "Quit InfiConnect",
+			Label: msgs.TrayQuitApp,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				if tc.quitApp != nil {
 					tc.quitApp()
@@ -302,61 +317,96 @@ func (tc *TrayController) buildMenu() *mygo.Menu {
 	return mygo.NewMenu(items)
 }
 
-func formatTrayTooltip(sessions []core.StatusSnapshot) string {
+func formatTrayTooltip(sessions []core.StatusSnapshot, lang string) string {
+	msgs := messagesForLanguage(lang)
 	var connected []core.StatusSnapshot
-	for _, s := range sessions {
-		if s.State == core.StateConnected {
-			connected = append(connected, s)
+	var firstBusy *core.StatusSnapshot
+	var firstErr *core.StatusSnapshot
+	for i := range sessions {
+		s := &sessions[i]
+		switch s.State {
+		case core.StateConnected:
+			connected = append(connected, *s)
+		case core.StateConnecting, core.StateAuthenticating, core.StateReconnecting, core.StateDisconnecting:
+			if firstBusy == nil {
+				firstBusy = s
+			}
+		case core.StateError:
+			if firstErr == nil {
+				firstErr = s
+			}
 		}
 	}
 	if len(connected) == 1 {
-		return fmt.Sprintf("InfiConnect — Connected (%s)", connected[0].ProfileName)
+		return fmt.Sprintf(msgs.TrayTooltipConnectedOneFmt, connected[0].ProfileName)
 	}
 	if len(connected) > 1 {
-		return fmt.Sprintf("InfiConnect — %d Connections Active", len(connected))
+		return fmt.Sprintf(msgs.TrayTooltipConnectedManyFmt, len(connected))
 	}
-	switch aggregateTrayState(sessions) {
-	case core.StateConnecting:
-		return "InfiConnect — Connecting..."
-	case core.StateError:
-		return "InfiConnect — Connection Error"
-	default:
-		return "InfiConnect — Disconnected"
+	if firstBusy != nil {
+		switch firstBusy.State {
+		case core.StateConnecting:
+			return msgs.TrayTooltipConnecting
+		case core.StateAuthenticating:
+			return msgs.TrayTooltipAuthenticating
+		case core.StateReconnecting:
+			return msgs.TrayTooltipReconnecting
+		case core.StateDisconnecting:
+			return msgs.TrayTooltipDisconnecting
+		}
 	}
+	if firstErr != nil {
+		return msgs.TrayTooltipError
+	}
+	return msgs.TrayTooltipDisconnected
 }
 
-func formatTrayStatusLine(sessions []core.StatusSnapshot) string {
+func formatTrayStatusLine(sessions []core.StatusSnapshot, lang string) string {
+	msgs := messagesForLanguage(lang)
 	var connected []core.StatusSnapshot
-	for _, s := range sessions {
-		if s.State == core.StateConnected {
-			connected = append(connected, s)
+	var firstBusy *core.StatusSnapshot
+	var firstErr *core.StatusSnapshot
+	for i := range sessions {
+		s := &sessions[i]
+		switch s.State {
+		case core.StateConnected:
+			connected = append(connected, *s)
+		case core.StateConnecting, core.StateAuthenticating, core.StateReconnecting, core.StateDisconnecting:
+			if firstBusy == nil {
+				firstBusy = s
+			}
+		case core.StateError:
+			if firstErr == nil {
+				firstErr = s
+			}
 		}
 	}
 	if len(connected) == 1 {
 		s := connected[0]
 		if s.VirtualIP != "" {
-			return fmt.Sprintf("Connected • %s (%s)", s.ProfileName, s.VirtualIP)
+			return fmt.Sprintf(msgs.TrayStatusConnectedIPFmt, s.ProfileName, s.VirtualIP)
 		}
-		return fmt.Sprintf("Connected • %s", s.ProfileName)
+		return fmt.Sprintf(msgs.TrayStatusConnectedFmt, s.ProfileName)
 	}
 	if len(connected) > 1 {
-		return fmt.Sprintf("Connected • %d active tunnels", len(connected))
+		return fmt.Sprintf(msgs.TrayStatusConnectedMany, len(connected))
 	}
-	for _, s := range sessions {
-		switch s.State {
+	if firstBusy != nil {
+		switch firstBusy.State {
 		case core.StateConnecting:
-			return fmt.Sprintf("Connecting • %s…", s.ProfileName)
+			return fmt.Sprintf(msgs.TrayStatusConnectingFmt, firstBusy.ProfileName)
 		case core.StateAuthenticating:
-			return fmt.Sprintf("Auth Required • %s…", s.ProfileName)
+			return fmt.Sprintf(msgs.TrayStatusAuthRequiredFmt, firstBusy.ProfileName)
 		case core.StateReconnecting:
-			return fmt.Sprintf("Reconnecting • %s (#%d)…", s.ProfileName, s.ReconnectAttempt)
+			return fmt.Sprintf(msgs.TrayStatusReconnectingFmt, firstBusy.ProfileName, firstBusy.ReconnectAttempt)
 		case core.StateDisconnecting:
-			return fmt.Sprintf("Disconnecting • %s…", s.ProfileName)
-		case core.StateError:
-			return fmt.Sprintf("Error • %s", s.ProfileName)
+			return fmt.Sprintf(msgs.TrayStatusDisconnecting, firstBusy.ProfileName)
 		}
 	}
-	return "Disconnected"
+	if firstErr != nil {
+		return fmt.Sprintf(msgs.TrayStatusErrorFmt, firstErr.ProfileName)
+	}
+	return msgs.TrayStatusDisconnected
 }
 
 // renderTrayPNG draws an anti-aliased 32x32 status glyph PNG cleanly in pure Go.
