@@ -136,7 +136,8 @@ func readRepoFile(t *testing.T, rel string) string {
 	if err != nil {
 		t.Fatalf("read %s: %v", rel, err)
 	}
-	return string(data)
+	// Windows checkouts may convert the file to CRLF; match selectors on LF.
+	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
 // cssRule returns the declaration block of the first top-level rule whose
