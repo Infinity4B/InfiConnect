@@ -815,6 +815,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
           samples={displayedSamples}
           upLabel={dict.connect.upload}
           downLabel={dict.connect.download}
+          peakLabel={dict.connect.peak}
         />
       </div>
     </div>

@@ -10,12 +10,14 @@ interface TrafficSparklineProps {
   samples: TrafficSample[];
   upLabel: string;
   downLabel: string;
+  peakLabel: string;
 }
 
 export const TrafficSparkline: React.FC<TrafficSparklineProps> = ({
   samples,
   upLabel,
   downLabel,
+  peakLabel,
 }) => {
   const width = 560;
   const height = 96;
@@ -87,7 +89,9 @@ export const TrafficSparkline: React.FC<TrafficSparklineProps> = ({
             {upLabel}
           </span>
         </div>
-        <span className="mono">Peak {formatRate(maxVal)}</span>
+        <span className="mono">
+          {peakLabel} {formatRate(maxVal)}
+        </span>
       </div>
 
       <svg

@@ -366,7 +366,7 @@ export const AppService = {
   openExternalURL: bind<[string], void>("AppService.OpenExternalURL", (rawURL: string) => [rawURL]),
   /** SaveProfile creates or updates a connection profile, storing secrets securely in the OS keychain. */
   saveProfile: bind<[SaveProfileInput], Profile>("AppService.SaveProfile", (input: SaveProfileInput) => [input]),
-  /** SaveSettings persists application settings and applies theme / launch-at-login immediately. */
+  /** SaveSettings persists application settings and applies theme, language, and launch-at-login immediately. */
   saveSettings: bind<[AppSettings], AppSettings>("AppService.SaveSettings", (cfg: AppSettings) => [cfg]),
   /** SetActiveProfile sets the active profile used when clicking Connect. */
   setActiveProfile: bind<[string], void>("AppService.SetActiveProfile", (id: string) => [id]),

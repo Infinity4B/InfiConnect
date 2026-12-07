@@ -105,6 +105,11 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute("data-theme", settings.theme || "system");
   }, [settings.theme]);
 
+  // Sync document language attribute with active language setting
+  useEffect(() => {
+    document.documentElement.lang = settings.language || "zh-CN";
+  }, [settings.language]);
+
   // Keep selectedProfileId valid whenever profiles list updates
   useEffect(() => {
     if (profiles.length === 0) {

@@ -49,6 +49,7 @@ type AppService struct {
 	mu            sync.RWMutex
 	mainWin       *mygo.Window
 	tray          *TrayController
+	onTrayRefresh func()
 	logs          []core.LogEntry
 	pendingUpdate *mygo.Update
 
@@ -106,10 +107,24 @@ func (s *AppService) close() {
 func (s *AppService) refreshTray() {
 	s.mu.RLock()
 	tray := s.tray
+	hook := s.onTrayRefresh
 	s.mu.RUnlock()
 	if tray != nil {
 		tray.Refresh()
 	}
+	if hook != nil {
+		hook()
+	}
+}
+
+func (s *AppService) currentLanguage() string {
+	s.mu.RLock()
+	store := s.store
+	s.mu.RUnlock()
+	if store == nil {
+		return DefaultSettings().Language
+	}
+	return normalizeLanguage(store.GetSettings().Language)
 }
 
 func (s *AppService) appendLog(entry core.LogEntry) {
@@ -294,12 +309,13 @@ func (s *AppService) ImportTOML(tomlText string, profileName string) (core.Profi
 
 // ImportTOMLFile opens a native file picker to import a ZJU-Connect TOML config file.
 func (s *AppService) ImportTOMLFile(ctx context.Context) (*core.Profile, error) {
+	msgs := messagesForLanguage(s.currentLanguage())
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Parent: mygo.CallerWindow(ctx),
-		Title:  "Import ZJU-Connect TOML Configuration",
+		Title:  msgs.DialogImportTOMLTitle,
 		Filters: []mygo.FileFilter{
-			{Name: "TOML Configuration", Extensions: []string{"toml"}},
-			{Name: "All Files", Extensions: []string{"*"}},
+			{Name: msgs.DialogTOMLFilterName, Extensions: []string{"toml"}},
+			{Name: msgs.DialogAllFilesFilterName, Extensions: []string{"*"}},
 		},
 	})
 	if err != nil || len(paths) == 0 {
@@ -390,7 +406,7 @@ func (s *AppService) OpenExternalLoginWindow(challengeID string, loginURL string
 	parent := s.mainWin
 	s.mu.RUnlock()
 
-	return s.extLogin.Open(parent, challengeID, kind, loginURL, func(callbackURL string) {
+	return s.extLogin.Open(parent, challengeID, kind, loginURL, s.currentLanguage(), func(callbackURL string) {
 		_ = s.manager.SubmitChallenge(context.Background(), core.ChallengeAnswer{
 			ID:          challengeID,
 			CallbackURL: callbackURL,
@@ -474,13 +490,14 @@ func (s *AppService) ClearLogs() {
 
 // ExportSanitizedLogs saves redacted logs (scrubbing usernames, tokens, SIDs, cookies, secrets) to a file chosen by the user.
 func (s *AppService) ExportSanitizedLogs(ctx context.Context) (string, error) {
+	msgs := messagesForLanguage(s.currentLanguage())
 	defaultName := fmt.Sprintf("inficonnect-logs-%s.txt", time.Now().Format("20060102-150405"))
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent:      mygo.CallerWindow(ctx),
-		Title:       "Export Sanitized Logs",
+		Title:       msgs.DialogExportLogsTitle,
 		DefaultPath: defaultName,
 		Filters: []mygo.FileFilter{
-			{Name: "Log Text", Extensions: []string{"txt", "log"}},
+			{Name: msgs.DialogLogTextFilterName, Extensions: []string{"txt", "log"}},
 		},
 	})
 	if err != nil || path == "" {
@@ -508,7 +525,7 @@ func (s *AppService) GetSettings() AppSettings {
 	return cfg
 }
 
-// SaveSettings persists application settings and applies theme / launch-at-login immediately.
+// SaveSettings persists application settings and applies theme, language, and launch-at-login immediately.
 func (s *AppService) SaveSettings(cfg AppSettings) (AppSettings, error) {
 	prev := s.store.GetSettings()
 	if cfg.OpenAtLogin != prev.OpenAtLogin {
@@ -519,8 +536,24 @@ func (s *AppService) SaveSettings(cfg AppSettings) (AppSettings, error) {
 			}
 		}
 	}
-	applyTheme(cfg.Theme)
-	return s.store.SaveSettings(cfg)
+	saved, err := s.store.SaveSettings(cfg)
+	if err != nil {
+		return prev, err
+	}
+	applyThemeFn(saved.Theme)
+	if normalizeLanguage(saved.Language) != normalizeLanguage(prev.Language) {
+		if mygo.App.IsReady() {
+			mygo.RunOnMain(func() {
+				applyLanguage(saved.Language)
+				setAppMenuFn(buildAppMenu(s, saved.Language))
+			})
+		} else {
+			applyLanguage(saved.Language)
+			setAppMenuFn(buildAppMenu(s, saved.Language))
+		}
+		s.refreshTray()
+	}
+	return saved, nil
 }
 
 // CheckForUpdates checks for signed application updates via mygo.Updater.
