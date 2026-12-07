@@ -133,6 +133,7 @@ body,
   font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -150,6 +151,7 @@ textarea,
 code,
 pre,
 .selectable {
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -184,12 +186,16 @@ pre,
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  /* --mygo-titlebar-inset-left clears the macOS traffic lights and collapses to
+     0 when they are hidden (full screen), so no asynchronous isMac guess is needed. */
+  padding: 0 16px 0 calc(12px + var(--mygo-titlebar-inset-left, 0px));
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: default;
+  /* MyGo reads --app-region; WKWebView and WebKitGTK ignore -webkit-app-region. */
+  --app-region: drag;
   -webkit-app-region: drag;
-}
-
-.sidebar.macos .titlebar-drag {
-  padding-left: 80px;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .brand-mark {
@@ -343,9 +349,16 @@ pre,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* --mygo-titlebar-inset-right keeps the status badges clear of the native
+     window buttons at the top-right corner on Windows and Linux. */
   padding: 0 24px;
+  padding-right: calc(24px + var(--mygo-titlebar-inset-right, 0px));
   border-bottom: 1px solid var(--border-subtle);
+  cursor: default;
+  --app-region: drag;
   -webkit-app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .main-topbar-title {
@@ -358,6 +371,18 @@ pre,
   display: flex;
   align-items: center;
   gap: 8px;
+  --app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+/* Anything interactive inside a drag region must stay clickable. */
+button,
+a[href],
+input,
+select,
+textarea,
+[contenteditable="true"] {
+  --app-region: no-drag;
   -webkit-app-region: no-drag;
 }
 
@@ -1216,6 +1241,7 @@ pre,
   display: block;
   max-width: 100%;
   height: auto;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
 }

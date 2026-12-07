@@ -379,7 +379,6 @@ export const App: React.FC = () => {
     [sessionList],
   );
 
-  const isMac = appInfo?.os === "darwin";
   const connectedCount = connectedSessions.length;
   const activeCount = connectedCount + busySessions.length;
 
@@ -438,7 +437,7 @@ export const App: React.FC = () => {
   return (
     <div className="app-shell">
       {/* Sidebar */}
-      <aside className={`sidebar ${isMac ? "macos" : ""}`}>
+      <aside className="sidebar">
         <div className="titlebar-drag">
           <div className="brand-mark">
             <div className="brand-logo" aria-hidden="true">

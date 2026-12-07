@@ -15,6 +15,34 @@ import (
 	"github.com/inficonnect/inficonnect/core/rpc"
 )
 
+// mainTopBarHeight matches the custom title bars the frontend draws
+// (.titlebar-drag and .main-topbar in frontend/src/styles.css).
+const mainTopBarHeight = 44
+
+// mainWindowOptions returns the window options of the main window, keeping its
+// title-bar geometry in one place. The macOS traffic lights are inset 16px and
+// centred in the 44px top bar (their stock 14px buttons plus 2*15px of
+// padding make the strip MyGo reports through --mygo-titlebar-height);
+// TitleBarHeight sizes the native window buttons on Windows and Linux.
+func mainWindowOptions(hidden bool) mygo.WindowOptions {
+	return mygo.WindowOptions{
+		Title:          "InfiConnect",
+		Width:          1020,
+		Height:         700,
+		MinWidth:       840,
+		MinHeight:      580,
+		Hidden:         hidden,
+		TitleBarStyle:  mygo.TitleBarHidden,
+		TitleBarHeight: mainTopBarHeight,
+		TrafficLightPosition: &mygo.Point{
+			X: 16,
+			Y: 15,
+		},
+		BackgroundColor: "light-dark(#f5f7fb, #0f1117)",
+		URL:             "/",
+	}
+}
+
 // Run launches the InfiConnect desktop GUI application using mygo and the
 // Scheme-B subprocess core engine.
 func Run() error {
@@ -123,18 +151,7 @@ func Run() error {
 			{Role: mygo.RoleWindowMenu},
 		}))
 
-		mainWin = mygo.NewWindow(mygo.WindowOptions{
-			Title:           "InfiConnect",
-			Width:           1020,
-			Height:          700,
-			MinWidth:        840,
-			MinHeight:       580,
-			Hidden:          application.WasOpenedAtLogin(),
-			TitleBarStyle:   mygo.TitleBarHidden,
-			TitleBarHeight:  44,
-			BackgroundColor: "light-dark(#f5f7fb, #0f1117)",
-			URL:             "/",
-		})
+		mainWin = mygo.NewWindow(mainWindowOptions(application.WasOpenedAtLogin()))
 
 		mainWin.OnClose(func(e *mygo.CloseEvent) {
 			if !quitting && store.GetSettings().CloseToTray {

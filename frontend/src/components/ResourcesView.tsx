@@ -178,14 +178,14 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
             <Network size={13} />
             {dict.resources.virtualIp}
           </span>
-          <span className="stat-value mono">{resources.virtualIp || "—"}</span>
+          <span className="stat-value mono selectable">{resources.virtualIp || "—"}</span>
         </div>
         <div className="stat-tile">
           <span className="stat-label">
             <Server size={13} />
             {dict.resources.dnsServers}
           </span>
-          <span className="stat-value mono" style={{ fontSize: 13.5 }}>
+          <span className="stat-value mono selectable" style={{ fontSize: 13.5 }}>
             {resources.dnsServers && resources.dnsServers.length > 0
               ? resources.dnsServers.join(", ")
               : "—"}
@@ -302,7 +302,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
               {routeResult.viaVpn && routeResult.profileName && (
                 <span className="badge badge-accent">{routeResult.profileName}</span>
               )}
-              <span className="mono" style={{ fontWeight: 600 }}>
+              <span className="mono selectable" style={{ fontWeight: 600 }}>
                 {routeResult.host}:{routeResult.port} ({routeResult.network.toUpperCase()})
               </span>
             </div>
