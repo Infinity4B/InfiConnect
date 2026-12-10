@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +52,7 @@ type AppService struct {
 	tray          *TrayController
 	onTrayRefresh func()
 	logs          []core.LogEntry
+	logHead       int // oldest entry when the ring is full
 	pendingUpdate *mygo.Update
 
 	unsub func()
@@ -129,11 +131,12 @@ func (s *AppService) currentLanguage() string {
 
 func (s *AppService) appendLog(entry core.LogEntry) {
 	s.mu.Lock()
-	if len(s.logs) >= maxLogBuffer {
-		copy(s.logs, s.logs[len(s.logs)-maxLogBuffer+1:])
-		s.logs = s.logs[:maxLogBuffer-1]
+	if len(s.logs) < maxLogBuffer {
+		s.logs = append(s.logs, entry)
+	} else {
+		s.logs[s.logHead] = entry
+		s.logHead = (s.logHead + 1) % maxLogBuffer
 	}
-	s.logs = append(s.logs, entry)
 	s.mu.Unlock()
 }
 
@@ -298,13 +301,7 @@ func (s *AppService) ImportTOML(tomlText string, profileName string) (core.Profi
 	if err != nil {
 		return core.Profile{}, err
 	}
-	saved, err := s.store.SaveProfile(SaveProfileInput{Profile: p})
-	if err != nil {
-		return core.Profile{}, err
-	}
-	EventProfilesChanged.Broadcast(s.store.ListProfiles())
-	s.refreshTray()
-	return saved, nil
+	return s.SaveProfile(SaveProfileInput{Profile: p})
 }
 
 // ImportTOMLFile opens a native file picker to import a ZJU-Connect TOML config file.
@@ -466,25 +463,41 @@ func (s *AppService) GetLogs(minLevel string, limit int) []core.LogEntry {
 	defer s.mu.RUnlock()
 
 	minRank := logLevelRank(core.LogLevel(strings.ToLower(minLevel)))
-	var filtered []core.LogEntry
-	for _, e := range s.logs {
-		if logLevelRank(e.Level) >= minRank {
-			filtered = append(filtered, e)
+	if limit <= 0 || limit > len(s.logs) {
+		limit = len(s.logs)
+	}
+
+	// The ring is chronological in two contiguous spans. Common snapshot/export
+	// requests include all levels; copy only the requested tail and never expose
+	// either span to callers after the read lock is released.
+	older, newer := s.logs[s.logHead:], s.logs[:s.logHead]
+	if minRank == 0 {
+		result := make([]core.LogEntry, limit)
+		n := min(limit, len(newer))
+		copy(result, older[len(older)-(limit-n):])
+		copy(result[limit-n:], newer[len(newer)-n:])
+		return result
+	}
+
+	// Search newest first, stopping as soon as the requested matches exist.
+	filtered := []core.LogEntry{}
+	for _, span := range [2][]core.LogEntry{newer, older} {
+		for i := len(span) - 1; i >= 0 && len(filtered) < limit; i-- {
+			if logLevelRank(span[i].Level) >= minRank {
+				filtered = append(filtered, span[i])
+			}
 		}
 	}
-	if limit > 0 && len(filtered) > limit {
-		filtered = filtered[len(filtered)-limit:]
-	}
-	if filtered == nil {
-		return []core.LogEntry{}
-	}
+	slices.Reverse(filtered)
 	return filtered
 }
 
 // ClearLogs empties the in-memory log buffer.
 func (s *AppService) ClearLogs() {
 	s.mu.Lock()
+	clear(s.logs)
 	s.logs = s.logs[:0]
+	s.logHead = 0
 	s.mu.Unlock()
 }
 
@@ -504,9 +517,7 @@ func (s *AppService) ExportSanitizedLogs(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	s.mu.RLock()
-	entries := append([]core.LogEntry(nil), s.logs...)
-	s.mu.RUnlock()
+	entries := s.GetLogs(string(core.LogDebug), 0)
 
 	header := fmt.Sprintf("# InfiConnect Sanitized Diagnostic Logs\n# Version: %s | OS: %s/%s | Exported: %s\n# Sensitive values (usernames, passwords, tokens, cookies, session IDs) have been automatically redacted.\n\n",
 		mygo.App.Version(), runtime.GOOS, runtime.GOARCH, time.Now().Format(time.RFC3339))
